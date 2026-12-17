@@ -1,0 +1,32 @@
+[Unit]
+Description=zvnc WebSocket-to-Unix-socket RFB (VNC) Gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=zvnc
+Group=zvnc
+ExecStart=/usr/local/bin/zvnc --config /etc/zvnc/zvnc.toml
+Restart=on-failure
+RestartSec=3s
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictNamespaces=true
+RestrictRealtime=true
+MemoryDenyWriteExecute=true
+LockPersonality=true
+SystemCallArchitectures=native
+ReadOnlyPaths=/etc/zvnc /usr/share/novnc
+ReadWritePaths=/run/zvnc
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

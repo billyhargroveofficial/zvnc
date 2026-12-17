@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0d1117">
+  <title>{{TITLE}}</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --bar: #161b22;
+      --border: #30363d;
+      --btn: #21262d;
+      --btn-hover: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #2f81f7;
+      --ok: #3fb950;
+      --warn: #d29922;
+      --err: #f85149;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overscroll-behavior: none;
+    }
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100dvh;
+    }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      height: calc(38px + env(safe-area-inset-top));
+      padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
+      background: var(--bar);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      z-index: 20;
+    }
+    .toolbar.collapsed {
+      display: none;
+    }
+    .left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex-shrink: 1;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(139, 148, 158, 0.12);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--warn);
+    }
+    .status-pill.connected .status-dot { background: var(--ok); }
+    .status-pill.disconnected .status-dot { background: var(--err); }
+    .title {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--text);
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      flex-shrink: 0;
+    }
+    .actions::-webkit-scrollbar { display: none; }
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--btn);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1;
+      padding: 6px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      touch-action: manipulation;
+    }
+    .btn:hover { background: var(--btn-hover); }
+    .btn.active {
+      background: rgba(47, 129, 247, 0.22);
+      border-color: var(--accent);
+      color: #79c0ff;
+    }
+    .btn.danger:hover {
+      background: rgba(248, 81, 73, 0.18);
+      border-color: rgba(248, 81, 73, 0.5);
+      color: #ff7b72;
+    }
+    .bar-restore {
+      position: fixed;
+      top: calc(6px + env(safe-area-inset-top));
+      right: calc(8px + env(safe-area-inset-right));
+      z-index: 25;
+      display: none;
+      opacity: 0.82;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+    }
+    .bar-restore.visible { display: inline-flex; }
+    #screen {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      background: var(--bg);
+      overflow: hidden;
+      touch-action: none;
+    }
+    #mobile-kbd {
+      position: fixed;
+      left: -9999px;
+      top: 0;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      font-size: 16px;
+      border: 0;
+      padding: 0;
+      background: transparent;
+      color: transparent;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(1, 4, 9, 0.72);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 40;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 520px;
+      background: var(--bar);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .modal-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin: 0;
+    }
+    .modal textarea {
+      width: 100%;
+      min-height: 150px;
+      resize: vertical;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 15px;
+      line-height: 1.4;
+      outline: none;
+    }
+    .modal textarea:focus {
+      border-color: var(--accent);
+    }
+    .modal-opt {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--muted);
+      user-select: none;
+    }
+    .modal-foot {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .btn.primary:hover { background: #4493f8; }
+    .toast {
+      position: fixed;
+      bottom: calc(14px + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(22, 27, 34, 0.94);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      z-index: 50;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease;
+    }
+    .toast.show { opacity: 1; }
+    @media (max-width: 640px) {
+      .title { display: none; }
+      .btn { padding: 6px 8px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app" data-route="{{ROUTE_NAME}}">
+    <header class="toolbar" id="toolbar">
+      <div class="left">
+        <span class="status-pill" id="status-pill">
+          <span class="status-dot"></span>
+          <span id="status-text">Connecting</span>
+        </span>
+        <span class="title" title="{{TITLE}}">{{TITLE}}</span>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn" id="btn-clipboard" title="Clipboard modal">Clipboard</button>
+        <button type="button" class="btn" id="btn-keyboard" title="Toggle mobile keyboard">Keyboard</button>
+        <button type="button" class="btn" id="btn-ctrlv" title="Send Ctrl+V">Ctrl+V</button>
+        <button type="button" class="btn" id="btn-esc" title="Send Escape">Esc</button>
+        <button type="button" class="btn" id="btn-fit" title="Toggle Fit / 1:1 scaling">Fit</button>
+        <button type="button" class="btn" id="btn-reconnect" title="Reconnect VNC">Reconnect</button>
+        <button type="button" class="btn danger" id="btn-logout" title="Sign out">Logout</button>
+        <button type="button" class="btn" id="btn-hide" title="Hide toolbar">&#x25B2;</button>
+      </div>
+    </header>
+    <button type="button" class="btn bar-restore" id="btn-show" title="Show toolbar">&#x25BC; Bar</button>
+    <main id="screen"></main>
+  </div>
+
+  <input
+    id="mobile-kbd"
+    type="text"
+    autocapitalize="off"
+    autocomplete="off"
+    autocorrect="off"
+    spellcheck="false"
+    aria-label="Remote keyboard input"
+  >
+
+  <form id="logout-form" method="POST" action="./logout" style="display:none"></form>
+
+  <div class="modal-backdrop" id="clip-modal" role="dialog" aria-modal="true" aria-labelledby="clip-title">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 class="modal-title" id="clip-title">Clipboard</h2>
+        <button type="button" class="btn" id="btn-clip-close">Close</button>
+      </div>
+      <textarea id="clip-text" placeholder="Type or paste text to send to remote session, or copy text received from remote session..."></textarea>
+      <label class="modal-opt">
+        <input type="checkbox" id="clip-send-ctrlv" checked>
+        Also send Ctrl+V after pasting to remote clipboard
+      </label>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="btn-copy-local">Copy from Browser</button>
+        <button type="button" class="btn primary" id="btn-paste-remote">Paste to Browser</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script type="module">
+    import RFB from './novnc/core/rfb.js';
+
+    const screenEl = document.getElementById('screen');
+    const toolbarEl = document.getElementById('toolbar');
+    const statusPill = document.getElementById('status-pill');
+    const statusText = document.getElementById('status-text');
+    const btnFit = document.getElementById('btn-fit');
+    const btnShow = document.getElementById('btn-show');
+    const btnKbd = document.getElementById('btn-keyboard');
+    const mobileKbd = document.getElementById('mobile-kbd');
+    const clipModal = document.getElementById('clip-modal');
+    const clipText = document.getElementById('clip-text');
+    const clipSendCtrlV = document.getElementById('clip-send-ctrlv');
+    const toastEl = document.getElementById('toast');
+
+    let rfb = null;
+    let fitMode = true;
+    let toastTimer = null;
+    let isComposing = false;
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+    }
+
+    function setStatus(state, label) {
+      statusPill.classList.remove('connected', 'disconnected');
+      if (state === 'connected') statusPill.classList.add('connected');
+      if (state === 'disconnected') statusPill.classList.add('disconnected');
+      statusText.textContent = label;
+    }
+
+    function sendCtrlV() {
+      if (!rfb) return;
+      rfb.sendKey(0xffe3, 'ControlLeft', true);
+      rfb.sendKey(0x0076, 'KeyV', true);
+      rfb.sendKey(0x0076, 'KeyV', false);
+      rfb.sendKey(0xffe3, 'ControlLeft', false);
+    }
+
+    function charToKeysym(ch) {
+      const cp = ch.codePointAt(0);
+      if (cp === undefined) return null;
+      if (cp === 0x0a || cp === 0x0d) return 0xff0d;
+      if (cp === 0x09) return 0xff09;
+      if (cp >= 0x20 && cp <= 0x7e) return cp;
+      if (cp >= 0xa0 && cp <= 0xff) return cp;
+      if (cp > 0xff) return 0x01000000 | cp;
+      return null;
+    }
+
+    function sendTextToRfb(str) {
+      if (!rfb || !str) return;
+      for (const ch of str) {
+        const ks = charToKeysym(ch);
+        if (ks !== null) {
+          rfb.sendKey(ks, null, true);
+          rfb.sendKey(ks, null, false);
+        }
+      }
+    }
+
+    function connect() {
+      if (rfb) {
+        try { rfb.disconnect(); } catch (_) {}
+        rfb = null;
+      }
+      screenEl.innerHTML = '';
+      setStatus('connecting', 'Connecting');
+
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = proto + '//' + location.host + location.pathname.replace(/\/?$/, '/') + 'ws';
+
+      rfb = new RFB(screenEl, wsUrl, { wsProtocols: ['binary'] });
+      rfb.scaleViewport = fitMode;
+      rfb.resizeSession = true;
+      rfb.clipViewport = !fitMode;
+      rfb.showDotCursor = true;
+      rfb.background = '#0d1117';
+
+      rfb.addEventListener('connect', () => {
+        setStatus('connected', 'Connected');
+      });
+
+      rfb.addEventListener('disconnect', (e) => {
+        const clean = e.detail && e.detail.clean;
+        setStatus('disconnected', clean ? 'Disconnected' : 'Lost');
+        if (!clean) {
+          showToast('Connection lost — tap Reconnect');
+        }
+      });
+
+      rfb.addEventListener('clipboard', (e) => {
+        if (e.detail && typeof e.detail.text === 'string') {
+          clipText.value = e.detail.text;
+        }
+      });
+    }
+
+    // Toolbar controls
+    document.getElementById('btn-clipboard').addEventListener('click', () => {
+      clipModal.classList.add('open');
+      setTimeout(() => clipText.focus(), 30);
+    });
+
+    document.getElementById('btn-clip-close').addEventListener('click', () => {
+      clipModal.classList.remove('open');
+    });
+
+    clipModal.addEventListener('click', (e) => {
+      if (e.target === clipModal) clipModal.classList.remove('open');
+    });
+
+    document.getElementById('btn-paste-remote').addEventListener('click', () => {
+      if (!rfb) return;
+      const val = clipText.value;
+      rfb.clipboardPasteFrom(val);
+      clipModal.classList.remove('open');
+      if (clipSendCtrlV.checked) {
+        setTimeout(() => {
+          sendCtrlV();
+          showToast('Pasted & sent Ctrl+V');
+        }, 60);
+      } else {
+        showToast('Sent to remote clipboard');
+      }
+    });
+
+    document.getElementById('btn-copy-local').addEventListener('click', async () => {
+      const val = clipText.value;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(val);
+        } else {
+          clipText.select();
+          document.execCommand('copy');
+        }
+        showToast('Copied to local clipboard');
+      } catch (_) {
+        clipText.select();
+        try {
+          document.execCommand('copy');
+          showToast('Copied to local clipboard');
+        } catch (__) {
+          showToast('Select text manually to copy');
+        }
+      }
+    });
+
+    // Mobile virtual keyboard bridge
+    btnKbd.addEventListener('click', () => {
+      if (document.activeElement === mobileKbd) {
+        mobileKbd.blur();
+        btnKbd.classList.remove('active');
+      } else {
+        mobileKbd.value = '';
+        mobileKbd.focus({ preventScroll: true });
+        btnKbd.classList.add('active');
+      }
+    });
+
+    mobileKbd.addEventListener('blur', () => {
+      btnKbd.classList.remove('active');
+    });
+
+    mobileKbd.addEventListener('compositionstart', () => {
+      isComposing = true;
+    });
+
+    mobileKbd.addEventListener('compositionend', (e) => {
+      isComposing = false;
+      const text = e.data || mobileKbd.value;
+      if (text) sendTextToRfb(text);
+      mobileKbd.value = '';
+    });
+
+    mobileKbd.addEventListener('input', () => {
+      if (isComposing) return;
+      if (mobileKbd.value) {
+        sendTextToRfb(mobileKbd.value);
+        mobileKbd.value = '';
+      }
+    });
+
+    mobileKbd.addEventListener('keydown', (e) => {
+      if (!rfb) return;
+      if (e.key === 'Backspace') {
+        e.preventDefault();
+        rfb.sendKey(0xff08, 'Backspace');
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        rfb.sendKey(0xff0d, 'Enter');
+      } else if (e.key === 'Tab') {
+        e.preventDefault();
+        rfb.sendKey(0xff09, 'Tab');
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        rfb.sendKey(0xff1b, 'Escape');
+      }
+    });
+
+    document.getElementById('btn-ctrlv').addEventListener('click', () => {
+      sendCtrlV();
+      showToast('Sent Ctrl+V');
+    });
+
+    document.getElementById('btn-esc').addEventListener('click', () => {
+      if (rfb) rfb.sendKey(0xff1b, 'Escape');
+    });
+
+    btnFit.addEventListener('click', () => {
+      fitMode = !fitMode;
+      btnFit.textContent = fitMode ? 'Fit' : '1:1';
+      btnFit.classList.toggle('active', !fitMode);
+      if (rfb) {
+        rfb.scaleViewport = fitMode;
+        rfb.clipViewport = !fitMode;
+      }
+    });
+
+    document.getElementById('btn-reconnect').addEventListener('click', () => {
+      connect();
+    });
+
+    document.getElementById('btn-logout').addEventListener('click', () => {
+      document.getElementById('logout-form').submit();
+    });
+
+    document.getElementById('btn-hide').addEventListener('click', () => {
+      toolbarEl.classList.add('collapsed');
+      btnShow.classList.add('visible');
+    });
+
+    btnShow.addEventListener('click', () => {
+      toolbarEl.classList.remove('collapsed');
+      btnShow.classList.remove('visible');
+    });
+
+    connect();
+  </script>
+</body>
+</html>

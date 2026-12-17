@@ -1,0 +1,35 @@
+# zvnc configuration example
+# Generate a password hash with:
+#   printf '%s' 'your-strong-password' | sha256sum
+
+listen = "0.0.0.0:16090"
+
+# Secret used to sign HMAC-SHA256 session cookies.
+# Leave empty to auto-generate 32 random bytes on each startup (sessions reset on restart).
+# Generate a persistent secret with: openssl rand -hex 32
+session_secret = ""
+
+# Cookie lifetime in hours (default: 168 = 7 days)
+session_ttl_hours = 168
+
+# Set Secure attribute on session cookies (keep true behind HTTPS reverse proxies)
+secure_cookie = true
+
+# Directory containing noVNC assets (expects core/rfb.js inside)
+novnc_dir = "/usr/share/novnc"
+
+[[routes]]
+name = "profile1"
+path = "/profile1"
+unix_socket = "/run/zvnc/profile1.sock"
+# SHA-256 of "change-me-profile1" (replace with your own hash!)
+password_sha256 = "27f50595933ad125cb31b580c3e255a5145276795cfbafe09701337bbe159993"
+title = "Profile 1 Browser"
+
+[[routes]]
+name = "profile2"
+path = "/profile2"
+unix_socket = "/run/zvnc/profile2.sock"
+# Alternatively, supply plaintext password (hashed to SHA-256 at config load time):
+password = "change-me-profile2"
+title = "Profile 2 Browser"

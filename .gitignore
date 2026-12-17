@@ -1,0 +1,4 @@
+.zig-cache/
+zig-out/
+*.local.toml
+.DS_Store
